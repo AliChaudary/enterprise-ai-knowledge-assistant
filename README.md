@@ -1,5 +1,7 @@
 # Enterprise AI Knowledge Assistant
 
+[![CI](https://github.com/AliChaudary/enterprise-ai-knowledge-assistant/actions/workflows/ci.yml/badge.svg)](https://github.com/AliChaudary/enterprise-ai-knowledge-assistant/actions/workflows/ci.yml)
+
 A production-style, multi-tenant **Retrieval-Augmented Generation (RAG)** platform for enterprise PDF question-answering with asynchronous ingestion, tenant-scoped `pgvector` retrieval, hallucination guardrails, and clickable page-level source citations.
 
 ---
