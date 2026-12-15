@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useCallback, useEffect, useState } from "react";
+import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import {
   askQuestion,
   deleteDocument,
@@ -73,6 +73,7 @@ export function KnowledgeWorkspace() {
   const [topK, setTopK] = useState(5);
   const [asking, setAsking] = useState(false);
   const [turns, setTurns] = useState<ConversationTurn[]>([]);
+  const turnCounterRef = useRef(0);
 
   // Initial load: tenants + backend health
   useEffect(() => {
@@ -116,11 +117,26 @@ export function KnowledgeWorkspace() {
   // Reload documents whenever active tenant changes
   useEffect(() => {
     if (!activeTenant) return;
-    setSelectedDocIds([]);
-    setTurns([]);
-    setUploadError(null);
-    void loadDocuments(activeTenant.slug);
-  }, [activeTenant, loadDocuments]);
+    let cancelled = false;
+    async function syncTenantDocuments(slug: string) {
+      try {
+        const docs = await fetchDocuments(slug);
+        if (!cancelled) {
+          setDocuments(docs);
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setUploadError(
+            err instanceof Error ? err.message : "Failed to load documents.",
+          );
+        }
+      }
+    }
+    void syncTenantDocuments(activeTenant.slug);
+    return () => {
+      cancelled = true;
+    };
+  }, [activeTenant]);
 
   // Poll automatically while any document is still queued or processing in BullMQ
   useEffect(() => {
@@ -138,7 +154,12 @@ export function KnowledgeWorkspace() {
 
   function handleSelectTenant(slug: string) {
     const next = tenants.find((t) => t.slug === slug);
-    if (next) setActiveTenant(next);
+    if (next && next.slug !== activeTenant?.slug) {
+      setSelectedDocIds([]);
+      setTurns([]);
+      setUploadError(null);
+      setActiveTenant(next);
+    }
   }
 
   async function handleUploadFile(file: File) {
@@ -183,7 +204,8 @@ export function KnowledgeWorkspace() {
     const trimmed = text.trim();
     if (!trimmed || !activeTenant || asking) return;
 
-    const turnId = `turn-${Date.now()}`;
+    turnCounterRef.current += 1;
+    const turnId = `turn-${turnCounterRef.current}`;
     setAsking(true);
     setQuestion("");
     setTurns((prev) => [
